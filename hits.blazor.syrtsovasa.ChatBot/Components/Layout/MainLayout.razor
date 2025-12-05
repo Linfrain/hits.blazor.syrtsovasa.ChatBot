@@ -6,10 +6,15 @@
     </div>
 
     <main>
-        <div class="top-row px-10">
+        <div class="top-row" style="display: flex; justify-content: space-between; align-items: center; padding: 0 20px; border-bottom: 1px solid #e2e8f0;">
+            <p class="p1" style="margin: 0; font-family:'Inter', sans-serif; font-size:1.3rem;">Чат с поддержкой</p>
+            <div class="chat-status" style="display: flex; align-items: center; gap: 8px;">
+                <span class="status-dot online" style="width: 8px; height: 8px; border-radius: 50%; background-color: #48bb78;"></span>
+                <span style="font-family:'Inter', sans-serif; font-size:1rem;">Бот онлайн</span>
+            </div>
         </div>
 
-        <article class="content px-4">
+        <article class="content">
             @Body
         </article>
     </main>

@@ -14,8 +14,4 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.22" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="wwwroot\Images\logo.png" />
-  </ItemGroup>
-
 </Project>
