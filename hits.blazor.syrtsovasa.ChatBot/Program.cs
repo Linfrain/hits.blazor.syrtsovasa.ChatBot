@@ -1,6 +1,8 @@
 using hits.blazor.syrtsovasa.ChatBot.Components;
 using hits.blazor.syrtsovasa.ChatBot.Components.Account;
 using hits.blazor.syrtsovasa.ChatBot.Data;
+using hits.blazor.syrtsovasa.ChatBot.Data.Interfaces;
+using hits.blazor.syrtsovasa.ChatBot.Data.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,8 @@ namespace hits.blazor.syrtsovasa.ChatBot
             // Add services to the container.
             builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
+
+            builder.Services.AddScoped<IChatService, ChatService>();
 
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddScoped<IdentityUserAccessor>();

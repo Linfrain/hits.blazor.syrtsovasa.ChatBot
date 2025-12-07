@@ -1,79 +1,75 @@
 ﻿@page "/"
+@inject IChatService ChatService
 
 <div class="chat-page">
     <!-- Основная область -->
     <div class="main-content">
 
-        <!-- Область сообщений -->
         <div class="messages-container">
-            <!-- Пример сообщений -->
-            <div class="message-row user">
-                <div class="message-bubble">
-                    <div class="message-text">Здравствуйте! Помогите сбросить пароль.</div>
-                    <div class="message-time">14:30</div>
-                </div>
-                <div class="message-avatar">
-                    <i class="fas fa-user"></i>
-                </div>
-            </div>
-
-            <div class="message-row bot">
-                <div class="message-avatar">
-                    <i class="fas fa-robot"></i>
-                </div>
-                <div class="message-bubble">
-                    <div class="message-text">Здравствуйте! Для сброса пароля перейдите в настройки профиля и нажмите "Забыли пароль?"</div>
-                    <div class="message-time">14:31</div>
-                </div>
-            </div>
-
-            <div class="message-row user">
-                <div class="message-bubble">
-                    <div class="message-text">А где найти настройки профиля?</div>
-                    <div class="message-time">14:32</div>
-                </div>
-                <div class="message-avatar">
-                    <i class="fas fa-user"></i>
-                </div>
-            </div>
-
-            <div class="message-row bot">
-                <div class="message-avatar">
-                    <i class="fas fa-robot"></i>
-                </div>
-                <div class="message-bubble">
-                    <div class="message-text">Настройки находятся в правом верхнем углу, под вашим аватаром. Или можете перейти по прямой ссылке: <a href="#">example.com/settings</a></div>
-                    <div class="message-time">14:32</div>
-                    <div class="message-actions">
-                        <button class="action-btn">
-                            <i class="fas fa-thumbs-up"></i>
-                        </button>
-                        <button class="action-btn">
-                            <i class="fas fa-thumbs-down"></i>
-                        </button>
+            @if (_messages.Count == 0)
+            {
+                <div class="empty-chat">
+                    <div class="empty-icon">
+                        <i class="fas fa-robot"></i>
                     </div>
+                    <h3>Начните диалог с ботом</h3>
+                    <p>Задайте вопрос о технической поддержке</p>
                 </div>
-            </div>
+            }
+            else
+            {
+                @foreach (var message in _messages)
+                {
+                    <div class="message-row @(message.IsUserMessage ? "user" : "bot")">
+                        @if (!message.IsUserMessage)
+                        {
+                            <div class="message-avatar">
+                                <i class="fas fa-robot"></i>
+                            </div>
+                        }
 
-            <div class="message-row system">
-                <div class="system-message">
-                    <i class="fas fa-info-circle"></i>
-                    <span>Сессия начата сегодня в 14:30</span>
-                </div>
-            </div>
+                        <div class="message-bubble">
+                            <div class="message-text">@message.Text</div>
+                            <div class="message-time">@message.Timestamp.ToString("HH:mm")</div>
+                        </div>
+
+                        @if (message.IsUserMessage)
+                        {
+                            <div class="message-avatar">
+                                <i class="fas fa-user"></i>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (_isTyping)
+                {
+                    <div class="message-row bot typing">
+                        <div class="message-avatar">
+                            <i class="fas fa-robot"></i>
+                        </div>
+                        <div class="message-bubble">
+                            <div class="typing-indicator">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
         </div>
 
-        <!-- Поле ввода -->
         <div class="input-container">
             <div class="input-wrapper">
-                <button class="input-action">
-                    <i class="fas fa-paperclip"></i>
-                </button>
-                <input type="text" placeholder="Введите ваше сообщение..."
-                       id="messageInput"
-                       @onkeypress="HandleKeyPress"
-                       @bind="messageText" />
-                <button class="input-action" @onclick="SendMessage">
+                <textarea class="messageInput"
+                          placeholder="Введите ваше сообщение..."
+                          @bind="userInput"
+                          @bind:event="oninput"
+                          @onkeypress="HandleKeyDown"
+                          rows="1"/>
+                <button class="input-action" @onclick="SendMessage"
+                        disabled="@(string.IsNullOrWhiteSpace(userInput) || _isTyping)">
                     <i class="fas fa-paper-plane"></i>
                 </button>
             </div>
@@ -84,26 +80,45 @@
         </div>
     </div>
 </div>
-
+        
 @code {
-    private string messageText = "";
+    private string userInput = "";
+    private string _sessionId = "";
+    private List<ChatMessage> _messages = new();
+    private bool _isTyping = false;
 
-    private void SendMessage()
+    protected override void OnInitialized()
     {
-        if (!string.IsNullOrWhiteSpace(messageText))
-        {
-            // Пока просто очищаем поле
-            messageText = "";
-        }
+        // Создаем новую сессию при загрузке
+        _sessionId = ChatService.StartNewSession();
+        _messages = ChatService.GetMessages(_sessionId);
     }
 
-    private void HandleKeyPress(KeyboardEventArgs e)
+    private async Task SendMessage()
     {
-        if (e.Code == "Enter" || e.Key == "Enter")
+        Console.WriteLine("works");
+        if (string.IsNullOrWhiteSpace(userInput)) return;
+
+        var message = userInput;
+        userInput = "";
+
+        _isTyping = true;
+        StateHasChanged();
+
+        await ChatService.SendMessageAsync(_sessionId, message);
+        _messages = ChatService.GetMessages(_sessionId);
+
+        _isTyping = false;
+        StateHasChanged();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" || e.Code == "Enter" || e.Code == "NumpadEnter")
         {
-            if (!e.ShiftKey)
+            if (!e.ShiftKey)  // Если Shift не нажат
             {
-                SendMessage();
+                await SendMessage();
             }
         }
     }
