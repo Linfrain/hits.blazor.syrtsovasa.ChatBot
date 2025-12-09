@@ -306,6 +306,8 @@
     border-radius: 12px;
     font-size: 1rem;
     transition: all 0.2s;
+    resize:none;
+    overflow:hidden;
 }
 
     .messageInput:focus {
@@ -410,3 +412,38 @@
     .messages-container::-webkit-scrollbar-thumb:hover {
         background: #a0aec0;
     }
+
+.message-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.action-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid #ddd;
+    background: white;
+    color: #666;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+    .action-btn:hover {
+        transform: scale(1.1);
+        border-color: #4f6bdf;
+    }
+
+    .action-btn.active {
+        background: #4f6bdf;
+        color: white;
+        border-color: #4f6bdf;
+    }
+
+        .action-btn.active i {
+            color: white;
+        }

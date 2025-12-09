@@ -7,5 +7,6 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Interfaces
         Task SendMessageAsync(string sessionId, string userMessage);
         List<ChatMessage> GetMessages(string sessionId);
         string StartNewSession();
+        Task<bool> RateMessageAsync(string messageId, bool isHelpful, string reason = "");
     }
 }

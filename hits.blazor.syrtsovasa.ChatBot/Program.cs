@@ -19,6 +19,9 @@ namespace hits.blazor.syrtsovasa.ChatBot
             builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
 
+            builder.Services.AddSingleton<IIntentAnalyzer, IntentAnalyzer>();
+            builder.Services.AddSingleton<IKnowledgeBase, KnowledgeBase>();
+            builder.Services.AddSingleton<IRequestProcessor, RequestProcessor>();
             builder.Services.AddScoped<IChatService, ChatService>();
 
             builder.Services.AddCascadingAuthenticationState();

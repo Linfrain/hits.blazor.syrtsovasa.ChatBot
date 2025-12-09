@@ -4,8 +4,10 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Interfaces
 {
     public interface IKnowledgeBase
     {
-        Task<BotResponse> FindBestResponseAsync(string userInput, string intent);
-        Task ImproveResponseAsync(string userInput, string intent);
-        Task MarkResponseAsUnhelpful(string userInput, string intent);
+        Task<KnowledgeItem> FindBestMatchAsync(string userInput, string intent);
+        Task<List<KnowledgeItem>> GetRelatedItemsAsync(string intent);
+        Task AddOrUpdateItemAsync(KnowledgeItem item);
+        Task<bool> RemoveItemAsync(string id);
+        Task<List<KnowledgeItem>> GetAllItemsAsync();
     }
 }

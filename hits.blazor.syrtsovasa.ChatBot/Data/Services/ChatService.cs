@@ -7,12 +7,18 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
     public class ChatService : IChatService
     {
         private readonly ConcurrentDictionary<string, List<ChatMessage>> _sessions = new();
+        private readonly IRequestProcessor _requestProcessor;
+
+        public ChatService(IRequestProcessor requestProcessor)
+        {
+            _requestProcessor = requestProcessor;
+        }
 
         public string StartNewSession()
         {
             var sessionId = Guid.NewGuid().ToString();
-            var messages = new List<ChatMessage>
-            {
+            _sessions[sessionId] =
+            [
                 new()
                 {
                     Id = Guid.NewGuid().ToString(),
@@ -20,9 +26,8 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                     IsUserMessage = false,
                     Timestamp = DateTime.Now
                 }
-            };
+            ];
 
-            _sessions[sessionId] = messages;
             return sessionId;
         }
 
@@ -43,33 +48,30 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
             // Имитируем задержку ответа бота
             await Task.Delay(800);
 
+            var response = await _requestProcessor.ProcessUserInputAsync(userMessage, sessionId);
             // Добавляем ответ бота
             _sessions[sessionId].Add(new ChatMessage
             {
                 Id = Guid.NewGuid().ToString(),
-                Text = GetBotResponse(userMessage),
+                Text = response.Text + response.Intent + response.Confidence,
                 IsUserMessage = false,
-                Timestamp = DateTime.Now
+                Timestamp = DateTime.Now,
+                Intent = response.Intent,
+                Confidence = response.Confidence
             });
-        }
 
-        private string GetBotResponse(string userMessage)
-        {
-            var lowerMessage = userMessage.ToLower();
-
-            return lowerMessage switch
+            if (response.RequiresHumanOperator || response.Confidence <= 0.2)
             {
-                string s when s.Contains("привет") || s.Contains("здравствуйте")
-                    => "Привет! Как я могу помочь вам сегодня?",
-                string s when s.Contains("парол")
-                    => "Для сброса пароля перейдите на страницу входа и нажмите 'Забыли пароль?'",
-                string s when s.Contains("оплат") || s.Contains("деньги")
-                    => "Проблемы с оплатой можно решить через личный кабинет в разделе 'Платежи'",
-                string s when s.Contains("ошибк") || s.Contains("не работает")
-                    => "Опишите проблему подробнее, и я постараюсь помочь",
-                _ => "Я не совсем понял ваш вопрос. Можете переформулировать?"
-            };
+                _sessions[sessionId].Add(new ChatMessage
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    Text = "💡 Совет: Если нужна помощь оператора, напишите 'Оператор'",
+                    IsUserMessage = false,
+                    Timestamp = DateTime.Now
+                });
+            }
         }
+
 
         public List<ChatMessage> GetMessages(string sessionId)
         {
@@ -77,5 +79,39 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 ? _sessions[sessionId]
                 : new List<ChatMessage>();
         }
+
+        public async Task<bool> RateMessageAsync(string messageId, bool isHelpful, string reason = "")
+        {
+            var message = _sessions.Values.SelectMany(s => s).FirstOrDefault(m => m.Id == messageId);
+            if (message == null || message.IsUserMessage)
+                return false;
+
+            message.UserRating = isHelpful;
+            message.LowRatingReason = reason;
+
+            var sessionMessages = _sessions.Values.FirstOrDefault(s => s.Contains(message));
+
+            if (sessionMessages != null)
+            {
+                var userMessage = sessionMessages
+                    .Where(m => m.IsUserMessage && m.Timestamp < message.Timestamp)
+                    .OrderByDescending(m => m.Timestamp)
+                    .FirstOrDefault();
+
+                if (userMessage != null)
+                {
+                    await _requestProcessor.LearnFromInteractionAsync(
+                        userMessage.Text,
+                        message.Text,
+                        isHelpful,
+                        reason
+                    );
+
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 }
+
