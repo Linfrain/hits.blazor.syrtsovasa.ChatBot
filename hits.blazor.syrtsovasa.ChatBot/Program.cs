@@ -19,16 +19,16 @@ namespace hits.blazor.syrtsovasa.ChatBot
             builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
 
-            builder.Services.AddSingleton<IIntentAnalyzer, IntentAnalyzer>();
-            builder.Services.AddSingleton<IKnowledgeBase, KnowledgeBase>();
-            builder.Services.AddSingleton<IRequestProcessor, RequestProcessor>();
+            builder.Services.AddScoped<IIntentAnalyzer, IntentAnalyzer>();
+            builder.Services.AddScoped<IDataService, DataService>();
+            builder.Services.AddScoped<IKnowledgeBase, KnowledgeBase>();
+            builder.Services.AddScoped<IRequestProcessor, RequestProcessor>();
             builder.Services.AddScoped<IChatService, ChatService>();
 
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddScoped<IdentityUserAccessor>();
             builder.Services.AddScoped<IdentityRedirectManager>();
             builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
-
             builder.Services.AddAuthentication(options =>
                 {
                     options.DefaultScheme = IdentityConstants.ApplicationScheme;
@@ -41,7 +41,7 @@ namespace hits.blazor.syrtsovasa.ChatBot
                 options.UseSqlServer(connectionString));
             builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-            builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = true)
+            builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = false)
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddSignInManager()
                 .AddDefaultTokenProviders();
@@ -65,6 +65,9 @@ namespace hits.blazor.syrtsovasa.ChatBot
             app.UseHttpsRedirection();
 
             app.UseStaticFiles();
+
+            app.UseAuthentication();
+            app.UseAuthorization();
             app.UseAntiforgery();
 
             app.MapRazorComponents<App>()

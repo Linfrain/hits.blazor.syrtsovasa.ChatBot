@@ -5,8 +5,9 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Interfaces
     public interface IChatService
     {
         Task SendMessageAsync(string sessionId, string userMessage);
-        List<ChatMessage> GetMessages(string sessionId);
-        string StartNewSession();
+        Task<List<ChatMessage>> GetMessagesAsync(string sessionId);
+        Task<String> StartNewSessionAsync(string userId);
+        Task<ChatSession?> GetCurrentSessionByUserAsync(string userId);
         Task<bool> RateMessageAsync(string messageId, bool isHelpful, string reason = "");
     }
 }

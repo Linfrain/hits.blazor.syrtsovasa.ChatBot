@@ -6,117 +6,138 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
 {
     public class ChatService : IChatService
     {
-        private readonly ConcurrentDictionary<string, List<ChatMessage>> _sessions = new();
         private readonly IRequestProcessor _requestProcessor;
+        private readonly IDataService _dataService;
 
-        public ChatService(IRequestProcessor requestProcessor)
+        public ChatService(IRequestProcessor requestProcessor, IDataService dataService)
         {
             _requestProcessor = requestProcessor;
+            _dataService = dataService;
         }
 
-        public string StartNewSession()
+        public async Task<String> StartNewSessionAsync(string userId)
         {
-            var sessionId = Guid.NewGuid().ToString();
-            _sessions[sessionId] =
-            [
-                new()
-                {
-                    Id = Guid.NewGuid().ToString(),
-                    Text = "Здравствуйте! Я чат-бот поддержки. Чем могу помочь?",
-                    IsUserMessage = false,
-                    Timestamp = DateTime.Now
-                }
-            ];
-
-            return sessionId;
-        }
-
-        public async Task SendMessageAsync(string sessionId, string userMessage)
-        {
-            if (!_sessions.ContainsKey(sessionId))
-                return;
-
-            // Добавляем сообщение пользователя
-            _sessions[sessionId].Add(new ChatMessage
+            var session = await _dataService.CreateChatSessionAsync(userId);
+            var welcomeMessage = new ChatMessage
             {
                 Id = Guid.NewGuid().ToString(),
-                Text = userMessage,
-                IsUserMessage = true,
-                Timestamp = DateTime.Now
-            });
-
-            // Имитируем задержку ответа бота
-            await Task.Delay(800);
-
-            var response = await _requestProcessor.ProcessUserInputAsync(userMessage, sessionId);
-
-            // Добавляем ответ бота
-            _sessions[sessionId].Add(new ChatMessage
-            {
-                Id = Guid.NewGuid().ToString(),
-                Text = response.Text + response.Intent + response.Confidence,
+                Text = "Здравствуйте! Я чат-бот поддержки. Чем могу помочь?",
                 IsUserMessage = false,
                 Timestamp = DateTime.Now,
-                Intent = response.Intent,
-                Confidence = response.Confidence
-            });
+                IsSystemMessage = true
+            };
 
-            if (response.RequiresHumanOperator || response.Confidence <= 0.2)
-            {
-                _sessions[sessionId].Add(new ChatMessage
-                {
-                    Id = Guid.NewGuid().ToString(),
-                    Text = "💡 Совет: Если нужна помощь оператора, напишите 'Оператор'",
-                    IsUserMessage = false,
-                    Timestamp = DateTime.Now
-                });
-            }
+            await _dataService.AddChatMessageAsync(welcomeMessage);
+            return session.Id;
         }
 
-
-        public List<ChatMessage> GetMessages(string sessionId)
+        public async Task<ChatSession?> GetCurrentSessionByUserAsync(string currentUserId)
         {
-            return _sessions.ContainsKey(sessionId)
-                ? _sessions[sessionId]
-                : new List<ChatMessage>();
+            return await _dataService.GetChatSessionByUserIdAsync(currentUserId);
         }
 
-        public async Task<bool> RateMessageAsync(string messageId, bool isHelpful, string reason = "")
-        {   
-            //Находим сообщение во всех сессиях
-            var message = _sessions.Values.SelectMany(s => s).FirstOrDefault(m => m.Id == messageId);
-            if (message == null || message.IsUserMessage)
-                return false;
-
-            //Сохраняем оценку
-            message.UserRating = isHelpful;
-            message.LowRatingReason = reason;
-
-            //Находим предыдущее сообщение пользователя
-            var sessionMessages = _sessions.Values.FirstOrDefault(s => s.Contains(message));
-
-            if (sessionMessages != null)
+        public async Task SendMessageAsync(string sessionId, string messageText)
+        {
+            //Сохраняем сообщение пользовател
+            var userMessage = new ChatMessage
             {
-                var userMessage = sessionMessages
-                    .Where(m => m.IsUserMessage && m.Timestamp < message.Timestamp)
-                    .OrderByDescending(m => m.Timestamp)
-                    .FirstOrDefault();
+                SessionId = sessionId,
+                Text = messageText,
+                IsUserMessage = true,
+                Timestamp = DateTime.Now
+            };
+            await _dataService.AddChatMessageAsync(userMessage);
+            Console.WriteLine("✅ Сообщение пользователя сохранено");
 
-                //Если нашли - отправляем обратную связь в RequestProcessor для самообучения
-                if (userMessage != null)
+            //Имитируем задержку бота и обрабатываем запрос
+            await Task.Delay(800);
+
+            var botResponse = await _requestProcessor.ProcessUserInputAsync(messageText, sessionId);
+            Console.WriteLine($"✅ Ответ от RequestProcessor получен: '{botResponse.Text.Substring(0, Math.Min(50, botResponse.Text.Length))}...'");
+
+            Console.WriteLine("💾 Сохранение ответа бота...");
+            //Сохраняем ответ бота
+            var botMessage = new ChatMessage
+            {
+                SessionId = sessionId,
+                Text = botResponse.Text,
+                IsUserMessage = false,
+                Timestamp = DateTime.Now,
+                SourceKnowledgeItemId = botResponse.SourceKnowledgeItemId
+            };
+            await _dataService.AddChatMessageAsync(botMessage);
+            Console.WriteLine("✅ Ответ бота сохранен");
+
+            //if (botResponse.RequiresHumanOperator || botResponse.Confidence <= 0.2)
+            //{
+            //    _sessions[sessionId].Add(new ChatMessage
+            //    {
+            //        Id = Guid.NewGuid().ToString(),
+            //        Text = "💡 Совет: Если нужна помощь оператора, напишите 'Оператор'",
+            //        IsUserMessage = false,
+            //        IsSystemMessage = true,
+            //        Timestamp = DateTime.Now
+            //    });
+            //}
+        }
+
+
+        public async Task<List<ChatMessage>> GetMessagesAsync(string sessionId)
+        {
+            return await _dataService.GetChatMessagesBySessionAsync(sessionId);
+        }
+
+        public async Task<bool> RateMessageAsync(string messageId, bool isHelpful, string feedback = "")
+        {
+            var message = await _dataService.GetChatMessageAsync(messageId);
+            if (message == null || message.IsUserMessage) return false;
+
+            // Обновляем оценку в сообщении
+            message.UserRating = isHelpful;
+            await _dataService.UpdateChatMessageAsync(message);
+
+            // Если ответ был из базы знаний, обновляем KnowledgeItem
+            if (!string.IsNullOrEmpty(message.SourceKnowledgeItemId))
+            {
+                var knowledgeItem = await _dataService.GetKnowledgeItemAsync(message.SourceKnowledgeItemId);
+                if (knowledgeItem != null)
                 {
-                    await _requestProcessor.LearnFromInteractionAsync(
-                        userMessage.Text,
-                        message.Text,
-                        isHelpful,
-                        reason
-                    );
-
-                    return true;
+                    await _dataService.UpdateKnowledgeItemRatingAsync(knowledgeItem, isHelpful, feedback);
                 }
             }
-            return false;
+            else if (!isHelpful)
+            {
+                // Если негативная оценка на общий ответ, создаем проблемную запись
+                await CreateProblematicItemFromMessage(message, feedback);
+            }
+            return true;
         }
+
+        private async Task CreateProblematicItemFromMessage(ChatMessage message, string reason)
+        {
+            // Находим вопрос пользователя, на который отвечали
+            var sessionMessages = await _dataService.GetChatMessagesBySessionAsync(message.SessionId);
+            var userMessage = sessionMessages
+                .Where(m => m.IsUserMessage && m.Timestamp < message.Timestamp)
+                .OrderByDescending(m => m.Timestamp)
+                .FirstOrDefault();
+
+            if (userMessage != null)
+            {
+                var newItem = new KnowledgeItem
+                {
+                    Question = userMessage.Text,
+                    Answer = message.Text,
+                    Intent = "problematic",
+                    Confidence = 0.2,
+                    NegativeRatings = 1,
+                    LastNegativeReason = reason,
+                };
+
+                await _dataService.AddKnowledgeItemAsync(newItem);
+            }
+        }
+
     }
 }
 

@@ -7,15 +7,18 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
     {
         private readonly IIntentAnalyzer _intentAnalyzer;
         private readonly IKnowledgeBase _knowledgeBase;
+        private readonly IDataService _dataService;
 
-        public RequestProcessor(IIntentAnalyzer intentAnalyzer, IKnowledgeBase knowledgeBase)
+        public RequestProcessor(IIntentAnalyzer intentAnalyzer, IKnowledgeBase knowledgeBase, IDataService dataService)
         {
             _intentAnalyzer = intentAnalyzer;
             _knowledgeBase = knowledgeBase;
+            _dataService = dataService;
         }
 
         public async Task<BotResponse> ProcessUserInputAsync(string userInput, string sessionId)
         {
+            Console.WriteLine($"🔍 RequestProcessor: обработка запроса '{userInput}'");
             //1. Анализируем намерение
             var intent = await _intentAnalyzer.AnalyzeIntentAsync(userInput);
 
@@ -34,28 +37,27 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 }
             }
 
-            //4. Извлекаем ключевые слова
-            var keywords = await _intentAnalyzer.ExtractKeywordsAsync(userInput);
-
-            //5. Ищем ответ в базе знаний
+            Console.WriteLine("🔎 Поиск в базе знаний...");
+            //4. Ищем ответ в базе знаний
             var knowledgeItem = await _knowledgeBase.FindBestMatchAsync(userInput, intent);
-
+            Console.WriteLine("knowledgeItem" + knowledgeItem);
             BotResponse response;
 
             if (knowledgeItem != null)
             {
-                //Нашли в базе знаний
+                //5. Нашли в базе знаний
                 response = new BotResponse
                 {
                     Text = knowledgeItem.Answer,
                     Intent = intent,
                     Confidence = Math.Min(knowledgeItem.Confidence + confidence * 0.2, 1.0),
-                    SuggestedQuestions = await GetSuggestedQuestions(intent)
                 };
+                Console.WriteLine($"✅ Найден ответ:");
             }
             else
             {
-                //Не нашли в базе и генерируем общий ответ
+                Console.WriteLine("❌ В базе знаний не найден подходящий ответ");
+                //5. Не нашли в базе и генерируем общий ответ
                 response = GenerateGeneralResponse(userInput, intent, confidence);
             }
 
@@ -143,44 +145,6 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                     Confidence = 0.2
                 }
             };
-        }
-        
-
-        private async Task<List<string>> GetSuggestedQuestions(string intent)
-        {
-            var relatedItems = await _knowledgeBase.GetRelatedItemsAsync(intent);
-            return relatedItems
-                .Take(3)
-                .Select(item => item.Question)
-                .ToList();
-        }
-
-        public async Task LearnFromInteractionAsync(string userInput, string botResponse, bool wasHelpful, string feedback = "")
-        {
-            if (wasHelpful)
-            {
-                //Если ответ был полезен, увеличиваем уверенность в соответствующем ответе в базе знаний
-                var keywords = await _intentAnalyzer.ExtractKeywordsAsync(userInput);
-                var intent = await _intentAnalyzer.AnalyzeIntentAsync(userInput);
-
-                var relatedItems = await _knowledgeBase.GetAllItemsAsync();
-                var bestMatch = relatedItems
-                    .Where(item => item.Intent == intent && item.Answer.Contains(botResponse))
-                    .FirstOrDefault();
-
-                if (bestMatch != null)
-                {
-                    // Увеличиваем уверенность и счетчик использования
-                    bestMatch.Confidence = Math.Min(bestMatch.Confidence + 0.1, 1.0);
-                    bestMatch.UsageCount += 1;
-                }
-            }
-            else
-            {
-                // Если ответ не был полезен, анализируем почему
-                // Можно добавить логику для улучшения ответов в будущем
-                // Например, сохранить этот случай для анализа
-            }
         }
     }
 }

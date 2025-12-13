@@ -1,157 +1,277 @@
 ﻿@page "/"
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@attribute [Authorize]
 @inject IChatService ChatService
+@inject IJSRuntime JSRuntime
 
-<div class="chat-page">
-	<div class="main-content">
-		@if (_showFeedbackModal)
-		{
-			<div class="modal-overlay">
-				<div class="modal-content">
-					<h3>Почему ответ был не полезен?</h3>
-					<textarea @bind="_feedbackText"
-							  placeholder="Пожалуйста, опишите, что было не так или что можно улучшить..."
-							  rows="4"></textarea>
-					<div class="modal-actions">
-						<button class="btn btn-primary" @onclick="SubmitFeedback">
-							Отправить
-						</button>
-						<button class="btn btn-secondary" @onclick="CancelFeedback">
-							Отмена
-						</button>
-					</div>
-				</div>
-			</div>
-		}
-		<div class="messages-container">
-			@if (_messages.Count == 0)
-			{
-				<div class="empty-chat">
-					<div class="empty-icon">
-						<i class="fas fa-robot"></i>
-					</div>
-					<h3>Начните диалог с ботом</h3>
-					<p>Задайте вопрос о технической поддержке</p>
-				</div>
-			}
-			else
-			{
-				@foreach (var message in _messages)
+<script src="~/chat.js"></script>
+<AuthorizeView>
+	<Authorized>
+		<div class="chat-page">
+			<div class="main-content">
+				@if (_showFeedbackModal)
 				{
-					<div class="message-row @(message.IsUserMessage ? "user" : "bot")">
-						@if (!message.IsUserMessage)
-						{
-							<div class="message-avatar">
+					<div class="modal-overlay">
+						<div class="modal-content">
+							<h2>Почему ответ был не полезен?</h2>
+							<textarea class="messageInput"
+									  @bind="_feedbackText"
+									  placeholder="Пожалуйста, опишите, что было не так или что можно улучшить..."
+									  rows="1"></textarea>
+							<div class="modal-actions">
+								<button class="btn btn-primary" @onclick="SubmitFeedback">
+									Отправить
+								</button>
+								<button class="btn btn-secondary" @onclick="CancelFeedback">
+									Отмена
+								</button>
+							</div>
+						</div>
+					</div>
+				}
+				<div class="messages-container">
+					@if (_messages.Count == 0)
+					{
+						<div class="empty-chat">
+							<div class="empty-icon">
 								<i class="fas fa-robot"></i>
 							</div>
-						}
-
-						<div class="message-with-rate-container">
-						<div class="message-bubble">
-							<div class="message-text">@message.Text</div>
-
-							<div class="message-time">@message.Timestamp.ToString("HH:mm")</div>
+							<h3>Начните диалог с ботом</h3>
+							<p>Задайте вопрос о технической поддержке</p>
 						</div>
-
-						@if (!message.IsUserMessage)
+					}
+					else
+					{
+						@foreach (var message in _messages)
 						{
-							<div class="message-actions">
-								<button class="action-btn @(message.UserRating == true ? "active" : "")"
-										@onclick="() => RateMessage(message.Id, true)"
-										title="Ответ полезен">
-									<i class="fas fa-thumbs-up"></i>
-								</button>
-								<button class="action-btn @(message.UserRating == false ? "active" : "")"
-										@onclick="() => RateMessage(message.Id, false)"
-										title="Ответ не полезен">
-									<i class="fas fa-thumbs-down"></i>
-								</button>
+							<div class="message-row @(message.IsUserMessage ? "user" : "bot")">
+								@if (!message.IsUserMessage)
+								{
+									<div class="message-avatar">
+										<i class="fas fa-robot"></i>
+									</div>
+								}
+
+								<div class="message-with-rate-container">
+									<div class="message-bubble">
+										<div class="message-text">@message.Text</div>
+
+										<div class="message-time">@message.Timestamp.ToString("HH:mm")</div>
+									</div>
+
+									@if (!message.IsUserMessage && !message.IsSystemMessage)
+									{
+										<div class="message-actions">
+											<button class="action-btn @(message.UserRating == true ? "active" : "")"
+													@onclick="() => RateMessage(message.Id, true)"
+													title="Ответ полезен">
+												<i class="fas fa-thumbs-up"></i>
+											</button>
+											<button class="action-btn @(message.UserRating == false ? "active" : "")"
+													@onclick="() => RateMessage(message.Id, false)"
+													title="Ответ не полезен">
+												<i class="fas fa-thumbs-down"></i>
+											</button>
+										</div>
+									}
+								</div>
+
+								@if (message.IsUserMessage)
+								{
+									<div class="message-avatar">
+										<i class="fas fa-user"></i>
+									</div>
+								}
 							</div>
 						}
-						</div>
 
-						@if (message.IsUserMessage)
+						@if (_isTyping)
 						{
-							<div class="message-avatar">
-								<i class="fas fa-user"></i>
+							<div class="message-row bot typing">
+								<div class="message-avatar">
+									<i class="fas fa-robot"></i>
+								</div>
+								<div class="message-bubble">
+									<div class="typing-indicator">
+										<span></span>
+										<span></span>
+										<span></span>
+									</div>
+								</div>
 							</div>
 						}
-					</div>
-				}
+					}
+				</div>
 
-				@if (_isTyping)
-				{
-					<div class="message-row bot typing">
-						<div class="message-avatar">
-							<i class="fas fa-robot"></i>
-						</div>
-						<div class="message-bubble">
-							<div class="typing-indicator">
-								<span></span>
-								<span></span>
-								<span></span>
-							</div>
-						</div>
+				<div class="input-container">
+					<div class="input-wrapper">
+						<textarea class="messageInput"
+								  placeholder="Введите ваше сообщение..."
+								  @bind="userInput"
+								  @bind:event="oninput"
+								  @onkeypress="HandleKeyDown"
+								  rows="1" />
+						<button class="input-action" @onclick="SendMessage"
+								disabled="@(string.IsNullOrWhiteSpace(userInput) || _isTyping)">
+							<i class="fas fa-paper-plane"></i>
+						</button>
 					</div>
-				}
-			}
-		</div>
-
-		<div class="input-container">
-			<div class="input-wrapper">
-				<textarea class="messageInput"
-						  placeholder="Введите ваше сообщение..."
-						  @bind="userInput"
-						  @bind:event="oninput"
-						  @onkeypress="HandleKeyDown"
-						  rows="1" />
-				<button class="input-action" @onclick="SendMessage"
-						disabled="@(string.IsNullOrWhiteSpace(userInput) || _isTyping)">
-					<i class="fas fa-paper-plane"></i>
-				</button>
-			</div>
-			<div class="input-hint">
-				<i class="fas fa-lightbulb"></i>
-				Нажмите Enter для отправки, Shift+Enter для новой строки
+					<div class="input-hint">
+						<i class="fas fa-lightbulb"></i>
+						Нажмите Enter для отправки, Shift+Enter для новой строки
+					</div>
+				</div>
 			</div>
 		</div>
-	</div>
-</div>
+	</Authorized>
+	<NotAuthorized>
+		<div class="not-authorized">
+			<h4>🔐 Требуется авторизация</h4>
+			<p>Для доступа к чату необходимо войти в систему.</p>
+			<a href="/Account/Login" class="btn btn-primary">
+				Войти
+			</a>
+			<a href="/Account/Register" class="btn btn-secondary">
+				Зарегистрироваться
+			</a>
+		</div>
+	</NotAuthorized>
+</AuthorizeView>
 
 @code {
-	private string userInput = "";
-	private string _sessionId = "";
+	private string? _currentUserId;
+	private string? _currentSessionId;
 	private List<ChatMessage> _messages = new();
+	private string userInput = "";
 	private bool _isTyping = false;
+	private ElementReference _messagesContainer;
 
 	private string? _messageIdForFeedback;
 	private string _feedbackText = "";
 	private bool _showFeedbackModal = false;
 
-	protected override void OnInitialized()
+	protected override async Task OnInitializedAsync()
 	{
-		if (string.IsNullOrEmpty(_sessionId))
+		await InitializeChat();
+		await base.OnInitializedAsync();
+	}
+
+	private async Task<string?> GetCurrentUserId()
+	{
+		try
 		{
-			_sessionId = ChatService.StartNewSession();
+			// Получаем состояние аутентификации
+			var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+			var user = authState.User;
+
+			// Проверяем, авторизован ли пользователь
+			if (user.Identity?.IsAuthenticated == true)
+			{
+				// Получаем ID пользователя из claims
+				var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier); ;
+				return userIdClaim?.Value;
+			}
+
+			return null;
 		}
-		_messages = ChatService.GetMessages(_sessionId);
+		catch (Exception ex)
+		{
+			Console.WriteLine($"Ошибка нахождения пользователя: {ex.Message}");
+		}
+		return null;
+	}
+
+	private async Task InitializeChat()
+	{
+		try
+		{
+			_currentUserId = await GetCurrentUserId();
+
+			if (string.IsNullOrEmpty(_currentUserId))
+				return;
+			Console.WriteLine("Пользователь есть.");
+			// Проверяем, есть ли сохраненная сессия
+			var session = await ChatService.GetCurrentSessionByUserAsync(_currentUserId);
+			Console.WriteLine("Сессия есть.");
+			if (session != null)
+				_currentSessionId = session.Id;
+			else
+			{
+				//Создаем новую сессию
+				_currentSessionId = await ChatService.StartNewSessionAsync(_currentUserId);
+			}
+			Console.WriteLine("Загрузка сообщений.");
+			Console.WriteLine("Текущая сессия " + _currentSessionId);
+			// Загружаем сообщения
+			await LoadMessages();
+		}
+		catch (Exception ex)
+		{
+			Console.WriteLine($"Ошибка инициализации чата: {ex.Message}");
+		}
+	}
+
+
+
+	private async Task LoadMessages()
+	{
+		try
+		{
+			_messages = await ChatService.GetMessagesAsync(_currentSessionId!);
+			await InvokeAsync(StateHasChanged);
+		}
+		catch (Exception ex)
+		{
+			Console.WriteLine($"Ошибка загрузки сообщений: {ex.Message}");
+		}
 	}
 
 	private async Task SendMessage()
 	{
-		Console.WriteLine("works");
 		if (string.IsNullOrWhiteSpace(userInput)) return;
+		try
+		{
+			//Локально создаем сообщение, чтобы быстро отобразилось на экране
+			var userMessage = new ChatMessage
+			{
+				SessionId = _currentSessionId!,
+				Text = userInput,
+				Timestamp = DateTime.Now,
+				IsUserMessage = true
+			};
 
-		var message = userInput;
-		userInput = "";
+			_messages.Add(userMessage);
 
-		_isTyping = true;
-		StateHasChanged();
+			//Очищаем поле ввода
+			var messageText = userInput;
+			userInput = "";
 
-		await ChatService.SendMessageAsync(_sessionId, message);
-		_messages = ChatService.GetMessages(_sessionId);
+			_isTyping = true;
+			await InvokeAsync(StateHasChanged);
 
-		_isTyping = false;
-		StateHasChanged();
+			//Отправляем на обработку
+			await ChatService.SendMessageAsync(_currentSessionId!, messageText);
+
+			//Обновляем сообщения, чтобы отобразить ответ бота
+			await LoadMessages();
+			_isTyping = false;
+		}
+		catch (Exception ex)
+		{
+			_messages.Add(new ChatMessage
+			{
+				SessionId = _currentSessionId!,
+				Text = "Произошла ошибка. Пожалуйста, попробуйте еще раз.",
+				Timestamp = DateTime.Now,
+				IsUserMessage = false,
+				IsSystemMessage = true
+			});
+			await InvokeAsync(StateHasChanged);
+			Console.WriteLine(ex);
+		}
+
 	}
 
 	private async Task HandleKeyDown(KeyboardEventArgs e)
@@ -167,16 +287,13 @@
 
 	private async Task RateMessage(string messageId, bool isHelpful)
 	{
-		if (!isHelpful)
+		if (isHelpful)
+			await SubmitRating(messageId, isHelpful, "");
+		else
 		{
-			// Для дизлайка показываем модальное окно для фидбэка
 			_messageIdForFeedback = messageId;
 			_showFeedbackModal = true;
-			return;
 		}
-
-		// Для лайка сразу отправляем
-		await SubmitRating(messageId, isHelpful, "");
 	}
 
 	private async Task SubmitFeedback()
@@ -194,9 +311,9 @@
 		_messageIdForFeedback = null;
 	}
 
-	private async Task SubmitRating(string messageId, bool isHelpful, string reason)
+	private async Task SubmitRating(string messageId, bool isHelpful, string feedback)
 	{
-		var success = await ChatService.RateMessageAsync(messageId, isHelpful, reason);
+		var success = await ChatService.RateMessageAsync(messageId, isHelpful, feedback);
 
 		if (success)
 		{
@@ -205,8 +322,6 @@
 			if (message != null)
 			{
 				message.UserRating = isHelpful;
-				message.LowRatingReason = reason;
-
 				StateHasChanged();
 			}
 
@@ -232,6 +347,4 @@
 	{
 		await JSRuntime.InvokeVoidAsync("alert", message);
 	}
-
-	[Inject] private IJSRuntime JSRuntime { get; set; }
 }

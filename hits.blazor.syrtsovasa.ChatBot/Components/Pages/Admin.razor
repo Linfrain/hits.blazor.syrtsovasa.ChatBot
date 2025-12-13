@@ -1,0 +1,54 @@
+﻿@page "/admin"
+@inject IDataService dataService
+@inject IKnowledgeBase KnowledgeBase
+@inject IJSRuntime JSRuntime
+<h3>Проблемные ответы</h3>
+
+@foreach (var item in _problemItems)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5>❌ @item.Question</h5>
+            <p>Текущий ответ: @item.Answer</p>
+            <p>Уверенность: @item.Confidence.ToString("P0")</p>
+            <p>Оценки: 👍 @item.PositiveRatings / 👎 @item.NegativeRatings</p>
+            <button class="btn btn-sm btn-primary" @onclick="() => EditItem(item)">
+                Исправить ответ
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private List<KnowledgeItem> _problemItems = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProblemItems();
+    }
+
+    private async Task LoadProblemItems()
+    {
+        var allItems = await dataService.GetKnowledgeItemsNeedingReviewAsync();
+        _problemItems = allItems;
+    }
+
+    private async Task EditItem(KnowledgeItem item)
+    {
+        // Простое редактирование через prompt
+        var newAnswer = await JSRuntime.InvokeAsync<string>(
+            "prompt",
+            $"Исправьте ответ на: '{item.Question}'",
+            item.Answer
+        );
+
+        if (!string.IsNullOrEmpty(newAnswer))
+        {
+            item.Answer = newAnswer;
+            item.Confidence = 0.7; //Повышаем уверенность после исправления
+            await dataService.UpdateKnowledgeItemAsync(item);
+            await LoadProblemItems();
+        }
+    }
+
+}
