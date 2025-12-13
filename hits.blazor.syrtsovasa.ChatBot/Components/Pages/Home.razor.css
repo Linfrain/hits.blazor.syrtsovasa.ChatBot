@@ -417,14 +417,13 @@
     display: flex;
     gap: 8px;
     margin-top: 10px;
+    padding-top: 10px;
 }
 
 .action-btn {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    border: 1px solid #ddd;
-    background: white;
     color: #666;
     cursor: pointer;
     display: flex;
@@ -447,3 +446,23 @@
         .action-btn.active i {
             color: white;
         }
+
+
+.message-with-rate-container {
+    display: flex;
+    flex-direction: column;
+    max-width: 70%;
+}
+
+.bot .message-with-rate-container {
+    align-items: flex-start;
+}
+
+.user .message-with-rate-container {
+    align-items: flex-end;
+}
+
+.message-actions {
+    margin-top: 5px;
+    margin-left: 10px;
+}

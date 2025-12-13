@@ -2,163 +2,236 @@
 @inject IChatService ChatService
 
 <div class="chat-page">
-    <div class="main-content">
+	<div class="main-content">
+		@if (_showFeedbackModal)
+		{
+			<div class="modal-overlay">
+				<div class="modal-content">
+					<h3>Почему ответ был не полезен?</h3>
+					<textarea @bind="_feedbackText"
+							  placeholder="Пожалуйста, опишите, что было не так или что можно улучшить..."
+							  rows="4"></textarea>
+					<div class="modal-actions">
+						<button class="btn btn-primary" @onclick="SubmitFeedback">
+							Отправить
+						</button>
+						<button class="btn btn-secondary" @onclick="CancelFeedback">
+							Отмена
+						</button>
+					</div>
+				</div>
+			</div>
+		}
+		<div class="messages-container">
+			@if (_messages.Count == 0)
+			{
+				<div class="empty-chat">
+					<div class="empty-icon">
+						<i class="fas fa-robot"></i>
+					</div>
+					<h3>Начните диалог с ботом</h3>
+					<p>Задайте вопрос о технической поддержке</p>
+				</div>
+			}
+			else
+			{
+				@foreach (var message in _messages)
+				{
+					<div class="message-row @(message.IsUserMessage ? "user" : "bot")">
+						@if (!message.IsUserMessage)
+						{
+							<div class="message-avatar">
+								<i class="fas fa-robot"></i>
+							</div>
+						}
 
-        <div class="messages-container">
-            @if (_messages.Count == 0)
-            {
-                <div class="empty-chat">
-                    <div class="empty-icon">
-                        <i class="fas fa-robot"></i>
-                    </div>
-                    <h3>Начните диалог с ботом</h3>
-                    <p>Задайте вопрос о технической поддержке</p>
-                </div>
-            }
-            else
-            {
-                @foreach (var message in _messages)
-                {
-                    <div class="message-row @(message.IsUserMessage ? "user" : "bot")">
-                        @if (!message.IsUserMessage)
-                        {
-                            <div class="message-avatar">
-                                <i class="fas fa-robot"></i>
-                            </div>
+						<div class="message-with-rate-container">
+						<div class="message-bubble">
+							<div class="message-text">@message.Text</div>
 
-                            <div class="message-actions">
-                                <button class="action-btn @(message.UserRating == true ? "active" : "")"
-                                        @onclick="() => RateMessage(message.Id, true)"
-                                        title="Ответ полезен">
-                                    <i class="fas fa-thumbs-up"></i>
-                                </button>
-                                <button class="action-btn @(message.UserRating == false ? "active" : "")"
-                                        @onclick="() => RateMessage(message.Id, false)"
-                                        title="Ответ не полезен">
-                                    <i class="fas fa-thumbs-down"></i>
-                                </button>
-                            </div>
-                        }
+							<div class="message-time">@message.Timestamp.ToString("HH:mm")</div>
+						</div>
 
-                        <div class="message-bubble">
-                            <div class="message-text">@message.Text</div>
+						@if (!message.IsUserMessage)
+						{
+							<div class="message-actions">
+								<button class="action-btn @(message.UserRating == true ? "active" : "")"
+										@onclick="() => RateMessage(message.Id, true)"
+										title="Ответ полезен">
+									<i class="fas fa-thumbs-up"></i>
+								</button>
+								<button class="action-btn @(message.UserRating == false ? "active" : "")"
+										@onclick="() => RateMessage(message.Id, false)"
+										title="Ответ не полезен">
+									<i class="fas fa-thumbs-down"></i>
+								</button>
+							</div>
+						}
+						</div>
 
-                            <div class="message-time">@message.Timestamp.ToString("HH:mm")</div>
-                        </div>
+						@if (message.IsUserMessage)
+						{
+							<div class="message-avatar">
+								<i class="fas fa-user"></i>
+							</div>
+						}
+					</div>
+				}
 
-                        @if (message.IsUserMessage)
-                        {
-                            <div class="message-avatar">
-                                <i class="fas fa-user"></i>
-                            </div>
-                        }
-                    </div>
-                }
+				@if (_isTyping)
+				{
+					<div class="message-row bot typing">
+						<div class="message-avatar">
+							<i class="fas fa-robot"></i>
+						</div>
+						<div class="message-bubble">
+							<div class="typing-indicator">
+								<span></span>
+								<span></span>
+								<span></span>
+							</div>
+						</div>
+					</div>
+				}
+			}
+		</div>
 
-                @if (_isTyping)
-                {
-                    <div class="message-row bot typing">
-                        <div class="message-avatar">
-                            <i class="fas fa-robot"></i>
-                        </div>
-                        <div class="message-bubble">
-                            <div class="typing-indicator">
-                                <span></span>
-                                <span></span>
-                                <span></span>
-                            </div>
-                        </div>
-                    </div>
-                }
-            }
-        </div>
-
-        <div class="input-container">
-            <div class="input-wrapper">
-                <textarea class="messageInput"
-                          placeholder="Введите ваше сообщение..."
-                          @bind="userInput"
-                          @bind:event="oninput"
-                          @onkeypress="HandleKeyDown"
-                          rows="1"/>
-                <button class="input-action" @onclick="SendMessage"
-                        disabled="@(string.IsNullOrWhiteSpace(userInput) || _isTyping)">
-                    <i class="fas fa-paper-plane"></i>
-                </button>
-            </div>
-            <div class="input-hint">
-                <i class="fas fa-lightbulb"></i>
-                Нажмите Enter для отправки, Shift+Enter для новой строки
-            </div>
-        </div>
-    </div>
+		<div class="input-container">
+			<div class="input-wrapper">
+				<textarea class="messageInput"
+						  placeholder="Введите ваше сообщение..."
+						  @bind="userInput"
+						  @bind:event="oninput"
+						  @onkeypress="HandleKeyDown"
+						  rows="1" />
+				<button class="input-action" @onclick="SendMessage"
+						disabled="@(string.IsNullOrWhiteSpace(userInput) || _isTyping)">
+					<i class="fas fa-paper-plane"></i>
+				</button>
+			</div>
+			<div class="input-hint">
+				<i class="fas fa-lightbulb"></i>
+				Нажмите Enter для отправки, Shift+Enter для новой строки
+			</div>
+		</div>
+	</div>
 </div>
-        
+
 @code {
-    private string userInput = "";
-    private string _sessionId = "";
-    private List<ChatMessage> _messages = new();
-    private bool _isTyping = false;
+	private string userInput = "";
+	private string _sessionId = "";
+	private List<ChatMessage> _messages = new();
+	private bool _isTyping = false;
 
-    protected override void OnInitialized()
-    {
-        // Создаем новую сессию при загрузке
-        _sessionId = ChatService.StartNewSession();
-        _messages = ChatService.GetMessages(_sessionId);
-    }
+	private string? _messageIdForFeedback;
+	private string _feedbackText = "";
+	private bool _showFeedbackModal = false;
 
-    private async Task SendMessage()
-    {
-        Console.WriteLine("works");
-        if (string.IsNullOrWhiteSpace(userInput)) return;
+	protected override void OnInitialized()
+	{
+		if (string.IsNullOrEmpty(_sessionId))
+		{
+			_sessionId = ChatService.StartNewSession();
+		}
+		_messages = ChatService.GetMessages(_sessionId);
+	}
 
-        var message = userInput;
-        userInput = "";
+	private async Task SendMessage()
+	{
+		Console.WriteLine("works");
+		if (string.IsNullOrWhiteSpace(userInput)) return;
 
-        _isTyping = true;
-        StateHasChanged();
+		var message = userInput;
+		userInput = "";
 
-        await ChatService.SendMessageAsync(_sessionId, message);
-        _messages = ChatService.GetMessages(_sessionId);
+		_isTyping = true;
+		StateHasChanged();
 
-        _isTyping = false;
-        StateHasChanged();
-    }
+		await ChatService.SendMessageAsync(_sessionId, message);
+		_messages = ChatService.GetMessages(_sessionId);
 
-    private async Task HandleKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter" || e.Code == "Enter" || e.Code == "NumpadEnter")
-        {
-            if (!e.ShiftKey)  // Если Shift не нажат
-            {
-                await SendMessage();
-            }
-        }
-    }
+		_isTyping = false;
+		StateHasChanged();
+	}
 
-    private async Task RateMessage(string messageId, bool isHelpful)
-    {
-        var success = await ChatService.RateMessageAsync(messageId, isHelpful);
+	private async Task HandleKeyDown(KeyboardEventArgs e)
+	{
+		if (e.Key == "Enter" || e.Code == "Enter" || e.Code == "NumpadEnter")
+		{
+			if (!e.ShiftKey)
+			{
+				await SendMessage();
+			}
+		}
+	}
 
-        if (success)
-        {
-            // Обновляем состояние сообщения
-            var message = _messages.FirstOrDefault(m => m.Id == messageId);
-            if (message != null)
-            {
-                message.UserRating = isHelpful;
-                StateHasChanged();
-            }
+	private async Task RateMessage(string messageId, bool isHelpful)
+	{
+		if (!isHelpful)
+		{
+			// Для дизлайка показываем модальное окно для фидбэка
+			_messageIdForFeedback = messageId;
+			_showFeedbackModal = true;
+			return;
+		}
 
-            // Показываем уведомление
-            if (isHelpful)
-            {
-                Console.WriteLine("✅ Спасибо за положительную оценку!");
-            }
-            else
-            {
-                Console.WriteLine("⚠️ Спасибо за обратную связь! Мы учтем это для улучшения.");
-            }
-        }
-    }
+		// Для лайка сразу отправляем
+		await SubmitRating(messageId, isHelpful, "");
+	}
+
+	private async Task SubmitFeedback()
+	{
+		if (!string.IsNullOrEmpty(_messageIdForFeedback))
+		{
+			await SubmitRating(_messageIdForFeedback, false, _feedbackText);
+		}
+	}
+
+	private void CancelFeedback()
+	{
+		_showFeedbackModal = false;
+		_feedbackText = "";
+		_messageIdForFeedback = null;
+	}
+
+	private async Task SubmitRating(string messageId, bool isHelpful, string reason)
+	{
+		var success = await ChatService.RateMessageAsync(messageId, isHelpful, reason);
+
+		if (success)
+		{
+			// Находим и обновляем сообщение локально
+			var message = _messages.FirstOrDefault(m => m.Id == messageId);
+			if (message != null)
+			{
+				message.UserRating = isHelpful;
+				message.LowRatingReason = reason;
+
+				StateHasChanged();
+			}
+
+			if (isHelpful)
+			{
+				await ShowNotification("✅ Спасибо за положительную оценку!");
+			}
+			else
+			{
+				await ShowNotification("⚠️ Спасибо за обратную связь! Мы учтем это для улучшения.");
+			}
+		}
+		else
+		{
+			await ShowNotification("❌ Не удалось сохранить оценку.");
+		}
+
+		_showFeedbackModal = false;
+		_feedbackText = "";
+	}
+
+	private async Task ShowNotification(string message)
+	{
+		await JSRuntime.InvokeVoidAsync("alert", message);
+	}
+
+	[Inject] private IJSRuntime JSRuntime { get; set; }
 }

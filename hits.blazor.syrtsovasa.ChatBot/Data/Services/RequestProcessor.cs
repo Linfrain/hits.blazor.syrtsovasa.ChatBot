@@ -16,37 +16,35 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
 
         public async Task<BotResponse> ProcessUserInputAsync(string userInput, string sessionId)
         {
-            // 1. Анализируем намерение
+            //1. Анализируем намерение
             var intent = await _intentAnalyzer.AnalyzeIntentAsync(userInput);
 
-            // 2. Рассчитываем уверенность
+            //2. Рассчитываем уверенность
             var confidence = await _intentAnalyzer.CalculateConfidenceAsync(userInput, intent);
 
-            // 3. Если интент unknown или уверенность низкая, проверяем вручную
+            //3. Если интент unknown или уверенность низкая, проверяем вручную
             if (intent == "unknown" || confidence < 0.3)
             {
-                // Пробуем определить интент вручную по ключевым словам
+                // Пробуем сделать это по ключевым словам
                 var manualIntent = DetermineIntentManually(userInput);
                 if (manualIntent != "unknown")
                 {
                     intent = manualIntent;
                     confidence = 0.7; // Повышаем уверенность для ручного определения
-                    Console.WriteLine($"   Ручное определение: {intent}");
                 }
             }
 
-            // 4. Извлекаем ключевые слова
+            //4. Извлекаем ключевые слова
             var keywords = await _intentAnalyzer.ExtractKeywordsAsync(userInput);
 
-            // 5. Ищем ответ в базе знаний
+            //5. Ищем ответ в базе знаний
             var knowledgeItem = await _knowledgeBase.FindBestMatchAsync(userInput, intent);
-
 
             BotResponse response;
 
             if (knowledgeItem != null)
             {
-                // Нашли в базе знаний
+                //Нашли в базе знаний
                 response = new BotResponse
                 {
                     Text = knowledgeItem.Answer,
@@ -57,7 +55,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
             }
             else
             {
-                // Генерируем общий ответ
+                //Не нашли в базе и генерируем общий ответ
                 response = GenerateGeneralResponse(userInput, intent, confidence);
             }
 
@@ -68,7 +66,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
         {
             var input = userInput.ToLower();
 
-            // Проверяем ключевые слова для каждого интента
+            //Проверяем ключевые слова для каждого интента
             if (input.Contains("оплат") || input.Contains("плат") || input.Contains("деньг"))
                 return "payment";
 
@@ -161,7 +159,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
         {
             if (wasHelpful)
             {
-                // Если ответ был полезен, увеличиваем уверенность в соответствующем ответе в базе знаний
+                //Если ответ был полезен, увеличиваем уверенность в соответствующем ответе в базе знаний
                 var keywords = await _intentAnalyzer.ExtractKeywordsAsync(userInput);
                 var intent = await _intentAnalyzer.AnalyzeIntentAsync(userInput);
 

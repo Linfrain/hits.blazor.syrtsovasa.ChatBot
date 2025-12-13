@@ -49,6 +49,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
             await Task.Delay(800);
 
             var response = await _requestProcessor.ProcessUserInputAsync(userMessage, sessionId);
+
             // Добавляем ответ бота
             _sessions[sessionId].Add(new ChatMessage
             {
@@ -81,14 +82,17 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
         }
 
         public async Task<bool> RateMessageAsync(string messageId, bool isHelpful, string reason = "")
-        {
+        {   
+            //Находим сообщение во всех сессиях
             var message = _sessions.Values.SelectMany(s => s).FirstOrDefault(m => m.Id == messageId);
             if (message == null || message.IsUserMessage)
                 return false;
 
+            //Сохраняем оценку
             message.UserRating = isHelpful;
             message.LowRatingReason = reason;
 
+            //Находим предыдущее сообщение пользователя
             var sessionMessages = _sessions.Values.FirstOrDefault(s => s.Contains(message));
 
             if (sessionMessages != null)
@@ -98,6 +102,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                     .OrderByDescending(m => m.Timestamp)
                     .FirstOrDefault();
 
+                //Если нашли - отправляем обратную связь в RequestProcessor для самообучения
                 if (userMessage != null)
                 {
                     await _requestProcessor.LearnFromInteractionAsync(
