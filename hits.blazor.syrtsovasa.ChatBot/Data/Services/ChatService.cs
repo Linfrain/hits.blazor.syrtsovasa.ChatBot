@@ -47,15 +47,15 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 Timestamp = DateTime.Now
             };
             await _dataService.AddChatMessageAsync(userMessage);
-            Console.WriteLine("✅ Сообщение пользователя сохранено");
+            Console.WriteLine("Сообщение пользователя сохранено");
 
             //Имитируем задержку бота и обрабатываем запрос
             await Task.Delay(800);
 
             var botResponse = await _requestProcessor.ProcessUserInputAsync(messageText, sessionId);
-            Console.WriteLine($"✅ Ответ от RequestProcessor получен: '{botResponse.Text.Substring(0, Math.Min(50, botResponse.Text.Length))}...'");
+            Console.WriteLine($" Ответ от RequestProcessor получен: '{botResponse.Text.Substring(0, Math.Min(50, botResponse.Text.Length))}...'");
 
-            Console.WriteLine("💾 Сохранение ответа бота...");
+            Console.WriteLine("Сохранение ответа бота");
             //Сохраняем ответ бота
             var botMessage = new ChatMessage
             {
@@ -66,19 +66,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 SourceKnowledgeItemId = botResponse.SourceKnowledgeItemId
             };
             await _dataService.AddChatMessageAsync(botMessage);
-            Console.WriteLine("✅ Ответ бота сохранен");
-
-            //if (botResponse.RequiresHumanOperator || botResponse.Confidence <= 0.2)
-            //{
-            //    _sessions[sessionId].Add(new ChatMessage
-            //    {
-            //        Id = Guid.NewGuid().ToString(),
-            //        Text = "💡 Совет: Если нужна помощь оператора, напишите 'Оператор'",
-            //        IsUserMessage = false,
-            //        IsSystemMessage = true,
-            //        Timestamp = DateTime.Now
-            //    });
-            //}
+            Console.WriteLine("Ответ бота сохранен");
         }
 
 
@@ -128,7 +116,6 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 {
                     Question = userMessage.Text,
                     Answer = message.Text,
-                    Intent = "problematic",
                     Confidence = 0.2,
                     NegativeRatings = 1,
                     LastNegativeReason = reason,

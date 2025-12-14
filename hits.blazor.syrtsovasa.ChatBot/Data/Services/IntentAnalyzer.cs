@@ -12,35 +12,45 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 new List<string>
                 {
                     "привет", "здравствуйте", "добрый день", "доброе утро", "добрый вечер",
-                    "доброго времени суток", "приветствую"
+                    "доброго времени суток", "приветствую", "доброго"
                 }
             },
             {
                 "password_issue",
                 new List<string>
                 {
-                    "парол", "войти", "логин", "авторизаци", "сбросить пароль",
-                    "забыл", "восстановить пароль", "доступ", "сменить пароль"
+                    "пароль", "парол", "войти", "логин", "авторизаци", "сбросить",
+                    "забыл", "восстановить", "доступ", "сменить", "войти в систему",
+                    "не могу войти", "проблемы с входом", "заблокирован"
+                }
+            },
+            {
+                "hotline",
+                new List<string>
+                {
+                    "горячая линия", "горячую линию", "номер горячей линии", "горячей линии", "номер компании",
+                    "телефон компании","телефон","номер телефона"
                 }
             },
             {
                 "technical_problem",
                 new List<string>
                 {
-                    "ошибка", "сайт не работает", "не работает сайт", "глюк", "баг", "сломалось", "зависает",
-                    "медленно", "тормозит", "проблема", "не грузит", "вылетает", "сайт",
-                    "техническ", "сайт", "лагает", "тормоз", "не открывается", "не запускается"
+                    "ошибка", "не работает", "глюк", "баг", "сломалось", "зависает",
+                    "медленно", "тормозит", "не грузит", "вылетает",
+                    "сайт", "техническ", "лагает", "тормоз", "не открывается",
+                    "не запускается", "проблемы с сайтом", "технические проблемы",
+                    "ошибка на сайте", "сайт не грузит", "сайт не открывается"
                 }
             },
             {
                 "payment",
                 new List<string>
                 {
-                    "оплат", "платеж", "деньги", "стоимость", "цен", "тариф", "заказ",
+                    "оплат", "оплата", "платеж", "деньги", "стоимость", "цен", "тариф", "заказ",
                     "подписк", "списани", "возврат", "денег", "купить", "покупк",
-                    "стоит", "сколько стоит", "оплатить", "не проходит оплата", 
-                    "отмена оплаты", "деньги не вернули", "создать аккаунт",
-                    "удаление аккаунта", "изменение данных"
+                    "стоит", "сколько стоит", "оплатить", "не проходит",
+                    "отмена", "вернуть", "заказ", "заказа", "биллинг", "счет"
                 }
             },
             {
@@ -48,7 +58,16 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 new List<string>
                 {
                     "аккаунт", "профиль", "настройки", "удалить", "изменить",
-                    "данные", "личный кабинет", "регистрация"
+                    "данные", "личный кабинет", "регистрация", "учетная запись",
+                    "профиля", "аккаунта", "удаления", "изменения"
+                }
+            },
+            {
+                "operator",
+                new List<string>
+                {
+                    "свяжите", "свяжи", "соедините", "соедини", "оператор",
+                    "диспетчер", "человек", "живой", "специалист", "помощь оператора"
                 }
             },
             {
@@ -56,75 +75,96 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 new List<string>
                 {
                     "пока", "спасибо", "до свидания", "всего доброго",
-                    "до встречи", "благодарю", "всего хорошего"
+                    "до встречи", "благодарю", "всего хорошего", "всего",
+                    "спасибо большое", "до связи"
                 }
             }
         };
 
         public Task<string> AnalyzeIntentAsync(string userInput)
         {
+            Console.WriteLine($"Анализ запроса: '{userInput}'");
+
             if (string.IsNullOrWhiteSpace(userInput))
                 return Task.FromResult("unknown");
 
             var input = userInput.ToLower().Trim();
-            var scores = new Dictionary<string, double>();
+            var intentScores = new Dictionary<string, int>();
 
             foreach (var intent in _intentPatterns)
             {
-                double score = 0;
+                int score = 0;
+
                 foreach (var keyword in intent.Value)
                 {
+                    //Простой поиск подстроки
                     if (input.Contains(keyword))
                     {
-                        score += 1.0;
-                        // Увеличиваем вес для более точных совпадений
-                        if (keyword.Length > 5) score += 0.5;
-                        // Бонус за точное слово (с пробелами вокруг)
+                        score++;
+                        Console.WriteLine($"   Найдено ключевое слово '{keyword}' для интента '{intent.Key}'");
+
+                        //Бонус за точное совпадение
                         if (Regex.IsMatch(input, $@"\b{keyword}\b"))
-                            score += 0.3;
+                        {
+                            score++;
+                            Console.WriteLine($"   Точное совпадение для '{keyword}'");
+                        }
                     }
                 }
 
                 if (score > 0)
                 {
-                    // Нормализуем и повышаем порог
-                    score = score / Math.Max(intent.Value.Count, 5);
-
-                    // Учитываем длину запроса
-                    if (input.Length < 10) score *= 0.7; // Короткие запросы менее надежны
-
-                    scores[intent.Key] = score;
+                    intentScores[intent.Key] = score;
+                    Console.WriteLine($"   Интент '{intent.Key}' набрал {score} очков");
                 }
             }
 
-            if (scores.Any())
+            if (intentScores.Any())
             {
-                var bestIntent = scores.OrderByDescending(x => x.Value).First();
-                // Повышаем порог до 0.2 (было 0.1)
-                return Task.FromResult(bestIntent.Value > 0.2 ? bestIntent.Key : "unknown");
+                var bestIntent = intentScores.OrderByDescending(x => x.Value).First();
+                Console.WriteLine($"   Лучший интент: '{bestIntent.Key}' с {bestIntent.Value} очками");
+
+                //Порог очень низкий - достаточно хотя бы 1 совпадения
+                if (bestIntent.Value >= 1)
+                {
+                    return Task.FromResult(bestIntent.Key);
+                }
             }
 
+            Console.WriteLine($"Не удалось определить интент");
             return Task.FromResult("unknown");
         }
 
         public Task<double> CalculateConfidenceAsync(string userInput, string intent)
         {
-            if (string.IsNullOrWhiteSpace(userInput) || !_intentPatterns.ContainsKey(intent))
+            if (string.IsNullOrWhiteSpace(userInput) || intent == "unknown")
                 return Task.FromResult(0.0);
 
             var input = userInput.ToLower();
-            var relevantKeywords = _intentPatterns[intent];
-            var foundKeywords = relevantKeywords.Count(keyword => input.Contains(keyword));
 
-            if (foundKeywords == 0) return Task.FromResult(0.0);
+            if (!_intentPatterns.ContainsKey(intent))
+                return Task.FromResult(0.0);
 
-            // Чем больше ключевых слов найдено, тем выше уверенность
+            var keywords = _intentPatterns[intent];
+            var foundKeywords = 0;
+
+            foreach (var keyword in keywords)
+            {
+                if (input.Contains(keyword))
+                    foundKeywords++;
+            }
+
+            if (foundKeywords == 0)
+                return Task.FromResult(0.0);
+
+            //Чем больше ключевых слов, тем выше уверенность
             var confidence = Math.Min(foundKeywords * 0.3, 0.9);
 
-            // Учитываем длину запроса
-            if (input.Length > 50) confidence += 0.1;
+            //Бонус за длинные запросы с несколькими ключевыми словами
+            if (foundKeywords >= 2)
+                confidence += 0.1;
 
-            return Task.FromResult(Math.Min(confidence, 1.0));
+            return Task.FromResult(confidence);
         }
 
         public Task<List<string>> ExtractKeywordsAsync(string userInput)

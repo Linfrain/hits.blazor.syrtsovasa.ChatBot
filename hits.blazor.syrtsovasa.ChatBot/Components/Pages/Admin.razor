@@ -1,54 +1,185 @@
 ﻿@page "/admin"
 @inject IDataService dataService
 @inject IKnowledgeBase KnowledgeBase
+@inject IIntentAnalyzer intentAnalyzer
 @inject IJSRuntime JSRuntime
 <h3>Проблемные ответы</h3>
 
 @foreach (var item in _problemItems)
 {
-    <div class="card mb-3">
-        <div class="card-body">
-            <h5>❌ @item.Question</h5>
-            <p>Текущий ответ: @item.Answer</p>
-            <p>Уверенность: @item.Confidence.ToString("P0")</p>
-            <p>Оценки: 👍 @item.PositiveRatings / 👎 @item.NegativeRatings</p>
-            <button class="btn btn-sm btn-primary" @onclick="() => EditItem(item)">
-                Исправить ответ
-            </button>
-        </div>
-    </div>
+	@if (_showEditModal)
+	{
+		<div class="modal-overlay">
+			<div class="modal-content">
+				<h3 style="margin-bottom: 20px; color: #333;">Исправление ответа</h3>
+				<div style="margin-bottom: 10px;">
+					<p><strong>Вопрос:</strong> @item.Question</p>
+					<p><strong>Текущий ответ:</strong> <span style="color: #666;">@item.Answer</span></p>
+				</div>
+				<div style="margin-bottom: 20px;">
+					<label style="display: block; margin-bottom: 8px; font-weight: 600;">
+						Категория (Intent):
+					</label>
+					<select @bind="_editedIntent"
+							style="width: 100%; padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px;">
+						<option value="">-- Выберите категорию --</option>
+						<option value="greeting">Приветствие</option>
+						<option value="password_issue">Пароли и доступ</option>
+						<option value="hotline">Горячая линия</option>
+						<option value="technical_problem">Технические проблемы</option>
+						<option value="payment">Оплата и платежи</option>
+						<option value="account">Аккаунт и профиль</option>
+						<option value="operator">Оператор</option>
+						<option value="goodbye">Прощание</option>
+					</select>
+
+					@if (!string.IsNullOrEmpty(_currentItem?.Question))
+					{
+						<button @onclick="AutoDetectIntent"
+								style="margin-top: 5px; padding: 5px 10px; font-size: 0.9rem; background: #e3f2fd; border: none; border-radius: 5px; cursor: pointer;">
+							<i class="fas fa-magic"></i> Определить автоматически
+						</button>
+						<span style="font-size: 0.85rem; color: #666; margin-left: 10px;">
+							Автоопределение: @_autoDetectedIntent
+						</span>
+					}
+				</div>
+				<div style="margin-bottom: 20px;">
+					<label style="display: block; margin-bottom: 8px; font-weight: 600; color: #333;">
+						Новый ответ:
+					</label>
+					<textarea class="messageInput"
+							  @bind="_editedAnswer"
+							  placeholder="Введите исправленный ответ..."
+							  rows="2"></textarea>
+				</div>
+				<div class="modal-actions">
+					<button class="btn btn-primary" @onclick="SubmitNewAnswer">
+						Отправить
+					</button>
+					<button class="btn btn-secondary" @onclick="CloseEditModal">
+						Отмена
+					</button>
+				</div>
+			</div>
+		</div>
+	}
+
+	<div class="card mb-3">
+		<div class="card-body">
+			<h5>❌ @item.Question</h5>
+			<p>Текущий ответ: @item.Answer</p>
+			<p>Уверенность: @item.Confidence.ToString("P0")</p>
+			<p>Оценки: 👍 @item.PositiveRatings / 👎 @item.NegativeRatings</p>
+			<button class="btn btn-sm btn-primary" @onclick="() => OpenEditModal(item)">
+				Исправить ответ
+			</button>
+		</div>
+	</div>
 }
 
 @code {
-    private List<KnowledgeItem> _problemItems = new();
+	private List<KnowledgeItem> _problemItems = new();
+	private bool _showEditModal = false;
+	private KnowledgeItem? _currentItem = null;
+	private string _editedAnswer = "";
+	private string _editedIntent = "";
+	private string _autoDetectedIntent = "";
 
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadProblemItems();
-    }
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadProblemItems();
+	}
 
-    private async Task LoadProblemItems()
-    {
-        var allItems = await dataService.GetKnowledgeItemsNeedingReviewAsync();
-        _problemItems = allItems;
-    }
+	private async Task LoadProblemItems()
+	{
+		try
+		{
+			var allItems = await dataService.GetKnowledgeItemsNeedingReviewAsync();
+			_problemItems = allItems;
+		}
+		catch (Exception ex)
+		{
+			throw new Exception($"Ошибка загрузки проблемных ответов: {ex.Message}");
+		}
+	}
 
-    private async Task EditItem(KnowledgeItem item)
-    {
-        // Простое редактирование через prompt
-        var newAnswer = await JSRuntime.InvokeAsync<string>(
-            "prompt",
-            $"Исправьте ответ на: '{item.Question}'",
-            item.Answer
-        );
+	private async Task OpenEditModal(KnowledgeItem item)
+	{
+		_currentItem = item;
+		await AutoDetectIntent();
+		_showEditModal = true;
+		StateHasChanged();
+	}
 
-        if (!string.IsNullOrEmpty(newAnswer))
-        {
-            item.Answer = newAnswer;
-            item.Confidence = 0.7; //Повышаем уверенность после исправления
-            await dataService.UpdateKnowledgeItemAsync(item);
-            await LoadProblemItems();
-        }
-    }
+	private async Task AutoDetectIntent()
+	{
+		if (_currentItem == null) return;
+
+		try
+		{
+			_autoDetectedIntent = await intentAnalyzer.AnalyzeIntentAsync(_currentItem.Question);
+			Console.WriteLine($"Автоопределение Intent для '{_currentItem.Question}': {_autoDetectedIntent}");
+
+			//Если выбранный Intent пустой, предлагаем автоопределенный
+			if (string.IsNullOrEmpty(_editedIntent) || _editedIntent == "unknown")
+			{
+				_editedIntent = _autoDetectedIntent;
+			}
+
+			StateHasChanged();
+		}
+		catch (Exception ex)
+		{
+			Console.WriteLine($"Ошибка автоопределения Intent: {ex.Message}");
+		}
+	}
+
+	private async Task SubmitNewAnswer()
+	{
+		Console.WriteLine($"🔄 SaveEditedAnswer вызван");
+		Console.WriteLine($"   _currentItem: {_currentItem != null}");
+		Console.WriteLine($"   _editedAnswer: '{_editedAnswer}'");
+
+		if (string.IsNullOrEmpty(_editedAnswer) || _currentItem is null)
+		{
+			Console.WriteLine("❌ Не могу сохранить: пустой ответ или нет текущего элемента");
+			return;
+		}
+		try
+		{
+			_currentItem.Answer = _editedAnswer;
+			_currentItem.Intent = string.IsNullOrWhiteSpace(_editedIntent) ? "unknown" : _editedIntent;
+			if (_currentItem.Keywords.Count == 0 || _currentItem.Keywords.All(string.IsNullOrWhiteSpace))
+			{
+				var keywords = await intentAnalyzer.ExtractKeywordsAsync(_currentItem.Question);
+				_currentItem.Keywords = keywords;
+			}
+			_currentItem.Confidence = 0.7;
+			_currentItem.NegativeRatings = 0;
+			_currentItem.PositiveRatings = 0;
+			_currentItem.LastNegativeReason = "";
+			await dataService.UpdateKnowledgeItemAsync(_currentItem);
+			Console.WriteLine($"Обновлен итем");
+			await LoadProblemItems();
+			Console.WriteLine($"Загружены новые");
+			CloseEditModal();
+			Console.WriteLine($"Закрыто окно");
+		}
+		catch (Exception ex)
+		{
+			throw new Exception($"Ошибка сохранения: {ex.Message}");
+		}
+	}
+
+	private void CloseEditModal()
+	{
+		_showEditModal = false;
+		_currentItem = null;
+		_editedAnswer = "";
+		StateHasChanged();
+	}
+
+
 
 }

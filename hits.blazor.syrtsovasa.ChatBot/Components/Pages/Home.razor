@@ -6,7 +6,6 @@
 @inject IChatService ChatService
 @inject IJSRuntime JSRuntime
 
-<script src="~/chat.js"></script>
 <AuthorizeView>
 	<Authorized>
 		<div class="chat-page">
@@ -146,7 +145,6 @@
 	private List<ChatMessage> _messages = new();
 	private string userInput = "";
 	private bool _isTyping = false;
-	private ElementReference _messagesContainer;
 
 	private string? _messageIdForFeedback;
 	private string _feedbackText = "";

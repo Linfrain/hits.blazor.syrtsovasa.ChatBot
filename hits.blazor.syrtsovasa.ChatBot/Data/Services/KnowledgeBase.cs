@@ -25,13 +25,13 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
             // 1. Сначала ищем по точному совпадению интента
             Console.WriteLine("Ищем совпадение по интенту");
             var intentItems = allItems.Where(item => item.Intent == intent).ToList();
-
+            Console.WriteLine(intentItems.Count + "Всего совпадений найдено");
             if (intentItems.Any())
             {
                 var bestInIntent = await FindBestByKeywords(input, intentItems);
                 if (bestInIntent != null && bestInIntent.Value.score > 0.5)
                 {
-                    Console.WriteLine("Находим и используем лучший интент");
+                    Console.WriteLine("Находим и используем лучший интент" + bestInIntent);
                     await _dataService.MarkUsed(bestInIntent.Value.item);
                     return bestInIntent.Value.item;
                 }
@@ -41,7 +41,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
             var bestOverall = await FindBestByKeywords(input, allItems);
             if (bestOverall != null && bestOverall.Value.score > 0.3)
             {
-                Console.WriteLine("Находим и используем лучший интент 22");
+                Console.WriteLine("Находим и используем лучший интент");
                 await _dataService.MarkUsed(bestOverall.Value.item);
                 return bestOverall.Value.item;
             }
@@ -49,48 +49,42 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
             return null;
         }
 
-        private Task<(KnowledgeItem item, double score)?> FindBestByKeywords(string input, List<KnowledgeItem> items)
+        private Task<(KnowledgeItem item, int score)?> FindBestByKeywords(string input, List<KnowledgeItem> items)
         {
-            var scoredItems = new List<(KnowledgeItem item, double score)>();
+            if (items == null || !items.Any())
+                return Task.FromResult<(KnowledgeItem item, int score)?>(null);
+
+            var inputLower = input.ToLower();
+            var bestItem = (item: default(KnowledgeItem), score: 0);
 
             foreach (var item in items)
             {
-                double score = 0;
+                int score = 0;
 
-                // Счет по ключевым словам
+                // 1. Считаем совпадения ключевых слов
                 foreach (var keyword in item.Keywords)
                 {
-                    if (input.Contains(keyword))
-                    {
-                        score += 1.0;
-                        // Длинные ключевые слова важнее
-                        if (keyword.Length > 4) score += 0.5;
-                    }
+                    if (inputLower.Contains(keyword.ToLower()))
+                        score += 2; // Ключевые слова важнее
                 }
 
-                // Бонус за совпадение слов из вопроса
+                // 2. Считаем совпадения слов из вопроса
                 var questionWords = item.Question.ToLower().Split(' ', ',', '.');
                 foreach (var word in questionWords)
                 {
-                    if (word.Length > 3 && input.Contains(word))
-                        score += 0.3;
+                    if (word.Length > 2 && inputLower.Contains(word))
+                        score += 1;
                 }
 
-                // Учитываем частоту использования
-                score += Math.Log(item.UsageCount + 1) * 0.1;
-
-                // Учитываем уверенность в ответе
-                score += item.Confidence * 0.3;
-
-                if (score > 0)
-                    scoredItems.Add((item, score));
+                // 3. Выбираем лучший результат
+                if (score > bestItem.score)
+                    bestItem = (item, score);
             }
 
-            if (!scoredItems.Any())
-                return Task.FromResult<(KnowledgeItem item, double score)?>(null);
+            if (bestItem.score == 0)
+                return Task.FromResult<(KnowledgeItem item, int score)?>(null);
 
-            var best = scoredItems.OrderByDescending(x => x.score).First();
-            return Task.FromResult<(KnowledgeItem item, double score)?>(best);
+            return Task.FromResult<(KnowledgeItem item, int score)?>(bestItem!);
         }
     }
 }

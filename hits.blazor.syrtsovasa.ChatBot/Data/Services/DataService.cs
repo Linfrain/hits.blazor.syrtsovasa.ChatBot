@@ -73,7 +73,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
         public async Task<List<KnowledgeItem>> GetKnowledgeItemsNeedingReviewAsync()
         {
             var allItems = await GetAllKnowledgeItemsAsync();
-            return allItems.Where(item => item.NeedsReview || item.Intent == "problematic")
+            return allItems.Where(item => item.NeedsReview)
                            .OrderBy(item => item.Confidence)
                            .ToList();
         }

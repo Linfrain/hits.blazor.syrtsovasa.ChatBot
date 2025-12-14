@@ -18,18 +18,21 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
 
         public async Task<BotResponse> ProcessUserInputAsync(string userInput, string sessionId)
         {
-            Console.WriteLine($"🔍 RequestProcessor: обработка запроса '{userInput}'");
+            Console.WriteLine($" RequestProcessor: обработка запроса '{userInput}'");
             //1. Анализируем намерение
             var intent = await _intentAnalyzer.AnalyzeIntentAsync(userInput);
-
+            Console.WriteLine($" интент '{intent}'");
             //2. Рассчитываем уверенность
             var confidence = await _intentAnalyzer.CalculateConfidenceAsync(userInput, intent);
+            Console.WriteLine($" уверенность '{confidence}'");
 
             //3. Если интент unknown или уверенность низкая, проверяем вручную
             if (intent == "unknown" || confidence < 0.3)
             {
+                Console.WriteLine("Ручная проверка");
                 // Пробуем сделать это по ключевым словам
                 var manualIntent = DetermineIntentManually(userInput);
+                Console.WriteLine($"ручной интент '{manualIntent}'");
                 if (manualIntent != "unknown")
                 {
                     intent = manualIntent;
@@ -37,7 +40,7 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 }
             }
 
-            Console.WriteLine("🔎 Поиск в базе знаний...");
+            Console.WriteLine("Поиск в базе знаний...");
             //4. Ищем ответ в базе знаний
             var knowledgeItem = await _knowledgeBase.FindBestMatchAsync(userInput, intent);
             Console.WriteLine("knowledgeItem" + knowledgeItem);
@@ -135,6 +138,18 @@ namespace hits.blazor.syrtsovasa.ChatBot.Data.Services
                 "goodbye" => new BotResponse
                 {
                     Text = "Спасибо за обращение! Буду рад помочь снова.",
+                    Intent = intent,
+                    Confidence = 0.95
+                },
+                "hotline" => new BotResponse
+                {
+                    Text = "Номер горячей линии 890-890.",
+                    Intent = intent,
+                    Confidence = 0.95
+                },
+                "operator" => new BotResponse
+                {
+                    Text = "Все операторы заняты.",
                     Intent = intent,
                     Confidence = 0.95
                 },
